@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4f46e5">
+<title>Mis Sobres</title>
+<link rel="manifest" href="manifest.json">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f3f4f8;color:#1f2937;padding-bottom:90px}
+header{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;padding:20px 16px 24px;border-radius:0 0 24px 24px}
+header small{opacity:.8;text-transform:capitalize}
+header h1{margin:4px 0 0;font-size:30px}
+header .sub{display:flex;gap:16px;margin-top:8px;font-size:13px;opacity:.9}
+main{padding:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(3,1fr)}main{max-width:900px;margin:auto}}
+.card{background:#fff;border-radius:16px;padding:12px;box-shadow:0 1px 4px #0001;border-top:5px solid var(--c);cursor:pointer}
+.card .top{display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px}
+.card .ico{font-size:22px}
+.card .amt{font-size:22px;font-weight:700;margin:8px 0 2px}
+.card .amt.neg{color:#dc2626}
+.card .meta{font-size:11px;color:#6b7280}
+.bar{height:8px;background:#e5e7eb;border-radius:8px;overflow:hidden;margin:8px 0 4px}
+.bar i{display:block;height:100%;border-radius:8px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;border-top:1px solid #e5e7eb;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:12px 0;font-size:12px;color:#6b7280}
+nav button.on{color:#4f46e5;font-weight:700}
+nav button span{display:block;font-size:20px}
+.fab{position:fixed;right:16px;bottom:80px;background:#4f46e5;color:#fff;border:0;border-radius:30px;padding:14px 22px;font-size:16px;font-weight:700;box-shadow:0 4px 12px #4f46e566}
+dialog{border:0;border-radius:20px;padding:20px;width:92%;max-width:420px;box-shadow:0 10px 40px #0005}
+dialog::backdrop{background:#0006}
+dialog h3{margin:0 0 12px}
+label{display:block;font-size:12px;color:#6b7280;margin:10px 0 4px}
+input,select{width:100%;padding:12px;font-size:16px;border:1px solid #d1d5db;border-radius:10px;background:#fff}
+.row{display:flex;gap:8px;margin-top:16px}
+.btn{flex:1;padding:12px;border:0;border-radius:10px;font-size:15px;font-weight:600;background:#4f46e5;color:#fff}
+.btn.g{background:#e5e7eb;color:#374151}
+.btn.r{background:#fee2e2;color:#b91c1c}
+.item{background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+.item .t{flex:1;font-size:14px}
+.item .t small{color:#6b7280;display:block}
+.item b.neg{color:#dc2626}.item b.pos{color:#16a34a}
+.item button{border:0;background:none;font-size:18px}
+h2{font-size:16px;margin:6px 0 10px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:6px}
+.chips button{border:1px solid #d1d5db;background:#fff;border-radius:20px;padding:6px 12px;white-space:nowrap;font-size:13px}
+.chips button.on{background:#4f46e5;color:#fff;border-color:#4f46e5}
+.empty{text-align:center;color:#9ca3af;padding:30px}
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:99}
+</style>
+</head>
+<body>
+<header>
+  <small id="mes"></small>
+  <h1 id="total"></h1>
+  <div class="sub"><span id="subA"></span><span id="subG"></span></div>
+</header>
+<main id="main"></main>
+<button class="fab" id="fab">+ Gasto</button>
+<nav>
+  <button data-t="sobres" class="on"><span>✉️</span>Sobres</button>
+  <button data-t="hist"><span>🧾</span>Historial</button>
+  <button data-t="ajustes"><span>⚙️</span>Ajustes</button>
+</nav>
+<dialog id="dlg"></dialog>
+
+<script>
+// ---------- Datos ----------
+const KEY='sobres_v1';
+const PALETA=['#ef4444','#f97316','#eab308','#22c55e','#14b8a6','#3b82f6','#6366f1','#a855f7','#ec4899','#84cc16','#06b6d4','#64748b'];
+const DEFAULT_ENVS=[
+  ['Alimentación','🍽️',200],['Salud','💊',50],['Beauty','💄',270],['Pets','🐾',150],
+  ['Salidas','🎉',100],['Gas','🔥',70],['Servicios','💡',240],['Mantenimiento','🔧',165],
+  ['Abarrotes','🛒',100],['Cuidado Personal','🧴',100],['Limpieza','🧽',100],['Emergencia','🚨',50]
+];
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+let S=load();
+function load(){
+  try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.envs)return s}catch(e){}
+  return {start:ym(new Date()),
+    envs:DEFAULT_ENVS.map((e,i)=>({id:uid(),name:e[0],icon:e[1],amount:e[2],color:PALETA[i%PALETA.length]})),
+    exps:[],adj:[]};
+}
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const money=n=>(n<0?'-':'')+'S/ '+Math.abs(n).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- Cálculos ----------
+function monthsElapsed(){
+  const [sy,sm]=S.start.split('-').map(Number),n=new Date();
+  return Math.max(1,(n.getFullYear()-sy)*12+(n.getMonth()+1-sm)+1);
+}
+const monthStart=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),1).toISOString()};
+function calc(env){
+  const ms=monthStart(), m=monthsElapsed();
+  const sum=(arr,f)=>arr.filter(x=>x.env===env.id&&f(x)).reduce((a,x)=>a+x.amt,0);
+  const spentAll=sum(S.exps,()=>true), spentMonth=sum(S.exps,x=>x.date>=ms);
+  const adjAll=sum(S.adj,()=>true), adjMonth=sum(S.adj,x=>x.date>=ms);
+  const available=env.amount*m+adjAll-spentAll;
+  const carry=available-env.amount-adjMonth+spentMonth;
+  const budget=carry+env.amount+adjMonth;
+  return {available,carry,budget,spentMonth};
+}
+function colorFor(av,bud){
+  if(av<0)return '#dc2626';
+  const p=bud>0?av/bud:0;
+  return p>.5?'#22c55e':p>.2?'#eab308':'#ef4444';
+}
+
+// ---------- UI ----------
+let tab='sobres', filtro='all';
+const $=id=>document.getElementById(id);
+const dlg=$('dlg');
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+
+function render(){
+  const now=new Date();
+  $('mes').textContent=now.toLocaleDateString('es-PE',{month:'long',year:'numeric'});
+  let tot=0,gast=0;
+  S.envs.forEach(e=>{const c=calc(e);tot+=c.available;gast+=c.spentMonth});
+  $('total').textContent=money(tot);
+  $('subA').textContent='Disponible total';
+  $('subG').textContent='Gastado este mes: '+money(gast);
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  $('fab').style.display=tab==='ajustes'?'none':'block';
+  if(tab==='sobres')vSobres();else if(tab==='hist')vHist();else vAjustes();
+}
+
+function vSobres(){
+  $('main').innerHTML='<div class="grid">'+S.envs.map(e=>{
+    const c=calc(e),col=colorFor(c.available,c.budget);
+    const pct=c.budget>0?Math.max(0,Math.min(100,c.available/c.budget*100)):0;
+    return `<div class="card" style="--c:${e.color}" onclick="abrirGasto('${e.id}')">
+      <div class="top"><span class="ico">${e.icon}</span>${esc(e.name)}</div>
+      <div class="amt ${c.available<0?'neg':''}">${money(c.available)}</div>
+      <div class="bar"><i style="width:${pct}%;background:${col}"></i></div>
+      <div class="meta">Mes: ${money(e.amount)}${c.carry!==0?' · Arrastre: '+money(c.carry):''}</div>
+    </div>`}).join('')+'</div>';
+}
+
+function vHist(){
+  const items=[
+    ...S.exps.map(x=>({...x,k:'g'})),
+    ...S.adj.map(x=>({...x,k:'a'}))
+  ].filter(x=>filtro==='all'||x.env===filtro).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,200);
+  const chips='<div class="chips"><button class="'+(filtro==='all'?'on':'')+'" onclick="filtro=\'all\';render()">Todos</button>'+
+    S.envs.map(e=>`<button class="${filtro===e.id?'on':''}" onclick="filtro='${e.id}';render()">${e.icon} ${esc(e.name)}</button>`).join('')+'</div>';
+  $('main').innerHTML=chips+(items.length?items.map(x=>{
+    const e=S.envs.find(v=>v.id===x.env)||{icon:'❔',name:'(eliminado)'};
+    const d=new Date(x.date).toLocaleDateString('es-PE',{day:'2-digit',month:'short'});
+    const neg=x.k==='g';
+    return `<div class="item"><span style="font-size:22px">${e.icon}</span>
+      <div class="t">${esc(x.note||(neg?'Gasto':'Ajuste'))}<small>${esc(e.name)} · ${d}</small></div>
+      <b class="${neg?'neg':'pos'}">${neg?'-':(x.amt>=0?'+':'-')}${money(Math.abs(x.amt)).replace('-','')}</b>
+      <button onclick="borrar('${x.k}','${x.id}')">🗑️</button></div>`}).join(''):'<div class="empty">Aún no hay movimientos</div>');
+}
+
+function vAjustes(){
+  $('main').innerHTML=`
+    <h2>Acciones</h2>
+    <div class="row" style="margin-top:0"><button class="btn" onclick="abrirTransfer()">↔️ Transferir</button><button class="btn" onclick="abrirIngreso()">💵 Ingreso extra</button></div>
+    <h2 style="margin-top:20px">Sobres (toca para editar)</h2>
+    ${S.envs.map(e=>`<div class="item" onclick="abrirEditar('${e.id}')" style="border-left:5px solid ${e.color}">
+      <span style="font-size:22px">${e.icon}</span><div class="t">${esc(e.name)}</div><b>${money(e.amount)}</b></div>`).join('')}
+    <button class="btn g" style="width:100%;margin-top:6px" onclick="abrirEditar()">+ Nuevo sobre</button>
+    <h2 style="margin-top:20px">Respaldo</h2>
+    <div class="row" style="margin-top:0"><button class="btn g" onclick="exportar()">⬇️ Exportar</button><button class="btn g" onclick="$('imp').click()">⬆️ Importar</button></div>
+    <input type="file" id="imp" accept=".json" hidden onchange="importar(event)">
+    <p style="font-size:12px;color:#6b7280">Los datos se guardan solo en este celular. Exporta un respaldo de vez en cuando.</p>`;
+}
+
+// ---------- Diálogos ----------
+const opts=sel=>S.envs.map(e=>`<option value="${e.id}" ${e.id===sel?'selected':''}>${e.icon} ${esc(e.name)}</option>`).join('');
+function abrir(html){dlg.innerHTML=html;dlg.showModal()}
+const cerrar=()=>dlg.close();
+
+function abrirGasto(sel){
+  abrir(`<h3>Registrar gasto</h3>
+    <label>Sobre</label><select id="gEnv" onchange="infoSobre()">${opts(sel||S.envs[0]?.id)}</select>
+    <div id="gInfo" style="font-size:12px;color:#6b7280;margin-top:4px"></div>
+    <label>Monto (S/)</label><input id="gAmt" type="number" inputmode="decimal" step="0.01" placeholder="0.00">
+    <label>Nota (opcional)</label><input id="gNote" placeholder="Ej: Pollo a la brasa">
+    <div class="row"><button class="btn g" onclick="cerrar()">Cancelar</button><button class="btn" onclick="guardarGasto()">Guardar</button></div>`);
+  infoSobre();setTimeout(()=>$('gAmt').focus(),100);
+}
+function infoSobre(){
+  const e=S.envs.find(x=>x.id===$('gEnv').value);if(!e)return;
+  $('gInfo').textContent='Disponible: '+money(calc(e).available);
+}
+function guardarGasto(){
+  const amt=parseFloat($('gAmt').value);
+  if(!(amt>0))return toast('Ingresa un monto válido');
+  const env=S.envs.find(x=>x.id===$('gEnv').value);
+  S.exps.push({id:uid(),env:env.id,amt,note:$('gNote').value.trim(),date:new Date().toISOString()});
+  save();cerrar();render();
+  const av=calc(env).available;
+  toast(av<0?`⚠️ ${env.name} quedó en ${money(av)}`:`Te quedan ${money(av)} en ${env.name}`);
+}
+function abrirTransfer(){
+  abrir(`<h3>Transferir entre sobres</h3>
+    <label>Desde</label><select id="tFrom">${opts()}</select>
+    <label>Hacia</label><select id="tTo">${opts(S.envs[1]?.id)}</select>
+    <label>Monto (S/)</label><input id="tAmt" type="number" inputmode="decimal" step="0.01">
+    <div class="row"><button class="btn g" onclick="cerrar()">Cancelar</button><button class="btn" onclick="hacerTransfer()">Transferir</button></div>`);
+}
+function hacerTransfer(){
+  const a=parseFloat($('tAmt').value),f=$('tFrom').value,t=$('tTo').value;
+  if(!(a>0)||f===t)return toast('Revisa los datos');
+  const nf=S.envs.find(e=>e.id===f).name,nt=S.envs.find(e=>e.id===t).name,d=new Date().toISOString();
+  S.adj.push({id:uid(),env:f,amt:-a,note:'Transferencia a '+nt,date:d},{id:uid(),env:t,amt:a,note:'Transferencia desde '+nf,date:d});
+  save();cerrar();render();toast('Transferencia hecha');
+}
+function abrirIngreso(){
+  abrir(`<h3>Ingreso extra</h3>
+    <label>Sobre</label><select id="iEnv">${opts()}</select>
+    <label>Monto (S/)</label><input id="iAmt" type="number" inputmode="decimal" step="0.01">
+    <label>Nota</label><input id="iNote" placeholder="Ej: Bono">
+    <div class="row"><button class="btn g" onclick="cerrar()">Cancelar</button><button class="btn" onclick="hacerIngreso()">Agregar</button></div>`);
+}
+function hacerIngreso(){
+  const a=parseFloat($('iAmt').value);if(!(a>0))return toast('Monto inválido');
+  S.adj.push({id:uid(),env:$('iEnv').value,amt:a,note:$('iNote').value.trim()||'Ingreso extra',date:new Date().toISOString()});
+  save();cerrar();render();toast('Ingreso agregado');
+}
+function abrirEditar(id){
+  const e=S.envs.find(x=>x.id===id)||{name:'',icon:'📦',amount:100,color:PALETA[S.envs.length%PALETA.length]};
+  abrir(`<h3>${id?'Editar':'Nuevo'} sobre</h3>
+    <label>Nombre</label><input id="eName" value="${esc(e.name)}">
+    <label>Ícono (emoji)</label><input id="eIcon" value="${e.icon}">
+    <label>Asignación mensual (S/)</label><input id="eAmt" type="number" inputmode="decimal" value="${e.amount}">
+    <label>Color</label><input id="eCol" type="color" value="${e.color}" style="height:44px;padding:4px">
+    <div class="row">${id?`<button class="btn r" onclick="borrarSobre('${id}')">Eliminar</button>`:''}<button class="btn g" onclick="cerrar()">Cancelar</button><button class="btn" onclick="guardarSobre('${id||''}')">Guardar</button></div>
+    ${id?'<p style="font-size:11px;color:#6b7280">Si cambias el monto, se aplica a todos los meses (recalcula el saldo).</p>':''}`);
+}
+function guardarSobre(id){
+  const name=$('eName').value.trim(),amount=parseFloat($('eAmt').value);
+  if(!name||!(amount>=0))return toast('Completa los datos');
+  const data={name,icon:$('eIcon').value||'📦',amount,color:$('eCol').value};
+  if(id)Object.assign(S.envs.find(x=>x.id===id),data);else S.envs.push({id:uid(),...data});
+  save();cerrar();render();
+}
+function borrarSobre(id){
+  if(!confirm('¿Eliminar este sobre y sus movimientos?'))return;
+  S.envs=S.envs.filter(e=>e.id!==id);S.exps=S.exps.filter(x=>x.env!==id);S.adj=S.adj.filter(x=>x.env!==id);
+  save();cerrar();render();
+}
+function borrar(k,id){
+  if(!confirm('¿Eliminar este movimiento?'))return;
+  if(k==='g')S.exps=S.exps.filter(x=>x.id!==id);else S.adj=S.adj.filter(x=>x.id!==id);
+  save();render();
+}
+function exportar(){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));
+  a.download='sobres-respaldo-'+new Date().toISOString().slice(0,10)+'.json';a.click();
+}
+function importar(ev){
+  const f=ev.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.envs)throw 0;S=d;save();render();toast('Respaldo importado')}catch(e){toast('Archivo inválido')}};
+  r.readAsText(f);
+}
+
+// ---------- Eventos ----------
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render();scrollTo(0,0)});
+$('fab').onclick=()=>abrirGasto();
+dlg.addEventListener('click',e=>{if(e.target===dlg)cerrar()});
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
