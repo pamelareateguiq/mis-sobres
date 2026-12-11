@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#4f46e5">
 <title>Mis Sobres</title>
 <link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f3f4f8;color:#1f2937;padding-bottom:90px}
@@ -28,12 +29,13 @@ nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;border-t
 nav button{flex:1;border:0;background:none;padding:12px 0;font-size:12px;color:#6b7280}
 nav button.on{color:#4f46e5;font-weight:700}
 nav button span{display:block;font-size:20px}
-.fab{position:fixed;right:16px;bottom:80px;background:#4f46e5;color:#fff;border:0;border-radius:30px;padding:14px 22px;font-size:16px;font-weight:700;box-shadow:0 4px 12px #4f46e566}
-dialog{border:0;border-radius:20px;padding:20px;width:92%;max-width:420px;box-shadow:0 10px 40px #0005}
+.fab{position:fixed;right:16px;bottom:84px;background:#4f46e5;color:#fff;border:0;border-radius:30px;padding:14px 22px;font-size:16px;font-weight:700;box-shadow:0 4px 12px #4f46e566;margin-bottom:env(safe-area-inset-bottom)}
+dialog{border:0;border-radius:20px;padding:20px;width:92%;max-width:420px;max-height:90vh;overflow:auto;box-shadow:0 10px 40px #0005}
 dialog::backdrop{background:#0006}
 dialog h3{margin:0 0 12px}
 label{display:block;font-size:12px;color:#6b7280;margin:10px 0 4px}
 input,select{width:100%;padding:12px;font-size:16px;border:1px solid #d1d5db;border-radius:10px;background:#fff}
+input[type=checkbox]{width:auto;margin-right:8px;transform:scale(1.3)}
 .row{display:flex;gap:8px;margin-top:16px}
 .btn{flex:1;padding:12px;border:0;border-radius:10px;font-size:15px;font-weight:600;background:#4f46e5;color:#fff}
 .btn.g{background:#e5e7eb;color:#374151}
@@ -49,6 +51,22 @@ h2{font-size:16px;margin:6px 0 10px}
 .chips button.on{background:#4f46e5;color:#fff;border-color:#4f46e5}
 .empty{text-align:center;color:#9ca3af;padding:30px}
 .toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:99}
+.banner{background:#fef3c7;border:1px solid #fcd34d;border-radius:14px;padding:12px;margin-bottom:12px;font-size:14px}
+.banner .row{margin-top:8px}.banner .btn{padding:8px;font-size:13px}
+.box{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px}
+.nav2{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.nav2 button{border:0;background:#e5e7eb;border-radius:10px;padding:8px 14px;font-size:16px}
+.nav2 button:disabled{opacity:.3}
+.nav2 b{text-transform:capitalize}
+.hr{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:13px}
+.hr .l{width:110px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hr .b{flex:1;height:14px;background:#e5e7eb;border-radius:8px;overflow:hidden}
+.hr .b i{display:block;height:100%}
+.hr .v{width:70px;text-align:right;font-size:12px}
+.cols{display:flex;align-items:flex-end;gap:8px;height:130px}
+.cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:10px;color:#6b7280}
+.cols i{display:block;width:100%;background:#6366f1;border-radius:6px 6px 0 0;min-height:2px}
+.sec{font-size:13px;color:#6b7280;margin:18px 0 8px;font-weight:600}
 </style>
 </head>
 <body>
@@ -62,11 +80,19 @@ h2{font-size:16px;margin:6px 0 10px}
 <nav>
   <button data-t="sobres" class="on"><span>✉️</span>Sobres</button>
   <button data-t="hist"><span>🧾</span>Historial</button>
+  <button data-t="graf"><span>📊</span>Gráficos</button>
   <button data-t="ajustes"><span>⚙️</span>Ajustes</button>
 </nav>
 <dialog id="dlg"></dialog>
 
 <script>
+// =====================================================
+// CONFIGURACIÓN DE FIREBASE (solo para el modo pareja)
+// Pega aquí los datos de tu proyecto. Si lo dejas vacío,
+// la app funciona igual pero sin sincronizar.
+// =====================================================
+const FB={apiKey:'AIzaSyB2VPTB6YNNiCFbRpOEP4PAsrXuYX5sjoM',authDomain:'sobres-d258e.firebaseapp.com',projectId:'sobres-d258e',appId:'1:593247933449:web:db84112939da9affea54d8'};
+
 // ---------- Datos ----------
 const KEY='sobres_v1';
 const PALETA=['#ef4444','#f97316','#eab308','#22c55e','#14b8a6','#3b82f6','#6366f1','#a855f7','#ec4899','#84cc16','#06b6d4','#64748b'];
@@ -77,14 +103,22 @@ const DEFAULT_ENVS=[
 ];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+const dayKey=d=>ym(d)+'-'+String(d.getDate()).padStart(2,'0');
+function norm(s){
+  s.del=s.del||[];
+  s.set=Object.assign({remind:true,time:'20:00',room:'',joined:false,skip:''},s.set||{});
+  s.envs.forEach(e=>{e.upd=e.upd||0;e.goal=e.goal||0});
+  return s;
+}
 let S=load();
 function load(){
-  try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.envs)return s}catch(e){}
-  return {start:ym(new Date()),
+  let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  if(!(s&&s.envs))s={start:ym(new Date()),
     envs:DEFAULT_ENVS.map((e,i)=>({id:uid(),name:e[0],icon:e[1],amount:e[2],color:PALETA[i%PALETA.length]})),
     exps:[],adj:[]};
+  return norm(s);
 }
-const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+function save(push=true){localStorage.setItem(KEY,JSON.stringify(S));if(push)schedulePush()}
 const money=n=>(n<0?'-':'')+'S/ '+Math.abs(n).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -111,41 +145,63 @@ function colorFor(av,bud){
 }
 
 // ---------- UI ----------
-let tab='sobres', filtro='all';
+let tab='sobres', filtro='all', cm=0, syncMsg='';
 const $=id=>document.getElementById(id);
 const dlg=$('dlg');
-function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
 
 function render(){
   const now=new Date();
   $('mes').textContent=now.toLocaleDateString('es-PE',{month:'long',year:'numeric'});
   let tot=0,gast=0;
-  S.envs.forEach(e=>{const c=calc(e);tot+=c.available;gast+=c.spentMonth});
+  S.envs.forEach(e=>{const c=calc(e);if(!e.goal)tot+=c.available;gast+=c.spentMonth});
   $('total').textContent=money(tot);
-  $('subA').textContent='Disponible total';
+  $('subA').textContent='Disponible en sobres';
   $('subG').textContent='Gastado este mes: '+money(gast);
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
-  $('fab').style.display=tab==='ajustes'?'none':'block';
-  if(tab==='sobres')vSobres();else if(tab==='hist')vHist();else vAjustes();
+  $('fab').style.display=(tab==='ajustes'||tab==='graf')?'none':'block';
+  if(tab==='sobres')vSobres();else if(tab==='hist')vHist();else if(tab==='graf')vGraf();else vAjustes();
 }
 
+// ----- Recordatorio -----
+function mostrarRecordatorio(){
+  if(!S.set.remind)return '';
+  const n=new Date(),hoy=dayKey(n);
+  const hm=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
+  if(hm<S.set.time||S.set.skip===hoy)return '';
+  if(S.exps.some(x=>dayKey(new Date(x.date))===hoy))return '';
+  return `<div class="banner">🔔 <b>¿Anotaste tus gastos de hoy?</b>
+    <div class="row"><button class="btn" onclick="abrirGasto()">Anotar gasto</button><button class="btn g" onclick="hoyNo()">Hoy no gasté</button></div></div>`;
+}
+function hoyNo(){S.set.skip=dayKey(new Date());save(false);render()}
+
+function cardSobre(e){
+  const c=calc(e),col=colorFor(c.available,c.budget);
+  const pct=c.budget>0?Math.max(0,Math.min(100,c.available/c.budget*100)):0;
+  return `<div class="card" style="--c:${e.color}" onclick="abrirGasto('${e.id}')">
+    <div class="top"><span class="ico">${e.icon}</span>${esc(e.name)}</div>
+    <div class="amt ${c.available<0?'neg':''}">${money(c.available)}</div>
+    <div class="bar"><i style="width:${pct}%;background:${col}"></i></div>
+    <div class="meta">Mes: ${money(e.amount)}${c.carry!==0?' · Arrastre: '+money(c.carry):''}</div></div>`;
+}
+function cardMeta(e){
+  const c=calc(e),pct=e.goal>0?Math.max(0,Math.min(100,c.available/e.goal*100)):0;
+  return `<div class="card" style="--c:${e.color}" onclick="abrirMeta('${e.id}')">
+    <div class="top"><span class="ico">${e.icon}</span>${esc(e.name)}</div>
+    <div class="amt">${money(c.available)}</div>
+    <div class="bar"><i style="width:${pct}%;background:${e.color}"></i></div>
+    <div class="meta">Meta: ${money(e.goal)} · ${pct.toFixed(0)}%${e.amount>0?' · +'+money(e.amount)+'/mes':''}</div></div>`;
+}
 function vSobres(){
-  $('main').innerHTML='<div class="grid">'+S.envs.map(e=>{
-    const c=calc(e),col=colorFor(c.available,c.budget);
-    const pct=c.budget>0?Math.max(0,Math.min(100,c.available/c.budget*100)):0;
-    return `<div class="card" style="--c:${e.color}" onclick="abrirGasto('${e.id}')">
-      <div class="top"><span class="ico">${e.icon}</span>${esc(e.name)}</div>
-      <div class="amt ${c.available<0?'neg':''}">${money(c.available)}</div>
-      <div class="bar"><i style="width:${pct}%;background:${col}"></i></div>
-      <div class="meta">Mes: ${money(e.amount)}${c.carry!==0?' · Arrastre: '+money(c.carry):''}</div>
-    </div>`}).join('')+'</div>';
+  const normales=S.envs.filter(e=>!e.goal),metas=S.envs.filter(e=>e.goal>0);
+  $('main').innerHTML=mostrarRecordatorio()+
+    '<div class="grid">'+normales.map(cardSobre).join('')+'</div>'+
+    (metas.length?'<div class="sec">🎯 METAS DE AHORRO</div><div class="grid">'+metas.map(cardMeta).join('')+'</div>':'');
 }
 
 function vHist(){
-  const items=[
-    ...S.exps.map(x=>({...x,k:'g'})),
-    ...S.adj.map(x=>({...x,k:'a'}))
-  ].filter(x=>filtro==='all'||x.env===filtro).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,200);
+  const items=[...S.exps.map(x=>({...x,k:'g'})),...S.adj.map(x=>({...x,k:'a'}))]
+    .filter(x=>filtro==='all'||x.env===filtro).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,200);
   const chips='<div class="chips"><button class="'+(filtro==='all'?'on':'')+'" onclick="filtro=\'all\';render()">Todos</button>'+
     S.envs.map(e=>`<button class="${filtro===e.id?'on':''}" onclick="filtro='${e.id}';render()">${e.icon} ${esc(e.name)}</button>`).join('')+'</div>';
   $('main').innerHTML=chips+(items.length?items.map(x=>{
@@ -154,32 +210,74 @@ function vHist(){
     const neg=x.k==='g';
     return `<div class="item"><span style="font-size:22px">${e.icon}</span>
       <div class="t">${esc(x.note||(neg?'Gasto':'Ajuste'))}<small>${esc(e.name)} · ${d}</small></div>
-      <b class="${neg?'neg':'pos'}">${neg?'-':(x.amt>=0?'+':'-')}${money(Math.abs(x.amt)).replace('-','')}</b>
+      <b class="${(neg||x.amt<0)?'neg':'pos'}">${neg?'-':(x.amt>=0?'+':'-')}${money(Math.abs(x.amt)).replace('-','')}</b>
       <button onclick="borrar('${x.k}','${x.id}')">🗑️</button></div>`}).join(''):'<div class="empty">Aún no hay movimientos</div>');
 }
 
+// ----- Gráficos -----
+function vGraf(){
+  const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+cm);
+  const key=ym(d);
+  const spent=(e,k)=>S.exps.filter(x=>x.env===e.id&&ym(new Date(x.date))===k).reduce((a,x)=>a+x.amt,0);
+  const rows=S.envs.map(e=>({e,s:spent(e,key)})).filter(r=>!r.e.goal||r.s>0);
+  const total=rows.reduce((a,r)=>a+r.s,0),budget=S.envs.filter(e=>!e.goal).reduce((a,e)=>a+e.amount,0);
+  const meses=[];
+  for(let i=5;i>=0;i--){
+    const m=new Date();m.setDate(1);m.setMonth(m.getMonth()+cm-i);
+    const k=ym(m);
+    meses.push({l:m.toLocaleDateString('es-PE',{month:'short'}),v:S.exps.filter(x=>ym(new Date(x.date))===k).reduce((a,x)=>a+x.amt,0)});
+  }
+  const mx=Math.max(1,...meses.map(m=>m.v));
+  $('main').innerHTML=`
+    <div class="nav2"><button onclick="cm--;render()">‹</button><b>${d.toLocaleDateString('es-PE',{month:'long',year:'numeric'})}</b><button ${cm>=0?'disabled':''} onclick="cm++;render()">›</button></div>
+    <div class="box"><div style="font-size:12px;color:#6b7280">Gastado en el mes</div>
+      <div style="font-size:26px;font-weight:700">${money(total)}</div>
+      <div style="font-size:12px;color:#6b7280">Presupuesto mensual: ${money(budget)}</div></div>
+    <div class="box"><h2>Gasto por sobre</h2>
+      ${rows.map(r=>{const ref=Math.max(r.e.amount,r.s,1);const over=r.s>r.e.amount&&!r.e.goal;
+        return `<div class="hr"><span class="l">${r.e.icon} ${esc(r.e.name)}</span>
+        <span class="b"><i style="width:${r.s/ref*100}%;background:${over?'#dc2626':r.e.color}"></i></span>
+        <span class="v">${money(r.s)}</span></div>`}).join('')}
+      <div style="font-size:11px;color:#6b7280;margin-top:6px">La barra completa = asignación mensual. En rojo: te pasaste.</div></div>
+    <div class="box"><h2>Últimos 6 meses</h2>
+      <div class="cols">${meses.map(m=>`<div><span>${m.v?Math.round(m.v):''}</span><i style="height:${m.v/mx*85}%"></i><span style="margin-top:4px">${m.l}</span></div>`).join('')}</div></div>`;
+}
+
+// ----- Ajustes -----
 function vAjustes(){
+  const sync=!FB.apiKey?'<p style="font-size:13px;color:#b91c1c">Falta pegar los datos de Firebase en el código (constante FB).</p>':
+    S.set.room?`<div class="item"><div class="t">Sala: <b>${esc(S.set.room)}</b><small>${esc(syncMsg||'Conectando…')}</small></div></div>
+      <button class="btn r" style="width:100%" onclick="stopSync()">Desconectar</button>`:
+    `<label>Código de pareja (el mismo en los dos celulares)</label><input id="room" placeholder="ej: pame-y-yo-2026-xk9">
+      <button class="btn" style="width:100%;margin-top:10px" onclick="conectar()">Conectar</button>`;
   $('main').innerHTML=`
     <h2>Acciones</h2>
     <div class="row" style="margin-top:0"><button class="btn" onclick="abrirTransfer()">↔️ Transferir</button><button class="btn" onclick="abrirIngreso()">💵 Ingreso extra</button></div>
-    <h2 style="margin-top:20px">Sobres (toca para editar)</h2>
+    <h2 style="margin-top:20px">Sobres y metas (toca para editar)</h2>
     ${S.envs.map(e=>`<div class="item" onclick="abrirEditar('${e.id}')" style="border-left:5px solid ${e.color}">
-      <span style="font-size:22px">${e.icon}</span><div class="t">${esc(e.name)}</div><b>${money(e.amount)}</b></div>`).join('')}
-    <button class="btn g" style="width:100%;margin-top:6px" onclick="abrirEditar()">+ Nuevo sobre</button>
+      <span style="font-size:22px">${e.icon}</span><div class="t">${esc(e.name)}${e.goal?'<small>Meta: '+money(e.goal)+'</small>':''}</div><b>${money(e.amount)}</b></div>`).join('')}
+    <button class="btn g" style="width:100%;margin-top:6px" onclick="abrirEditar()">+ Nuevo sobre o meta</button>
+    <h2 style="margin-top:20px">🔔 Recordatorio diario</h2>
+    <div class="box"><label style="display:flex;align-items:center;margin:0;font-size:14px;color:#1f2937"><input type="checkbox" ${S.set.remind?'checked':''} onchange="S.set.remind=this.checked;save(false)"> Avisarme si no anoto gastos</label>
+      <label>A partir de las</label><input type="time" value="${S.set.time}" onchange="S.set.time=this.value;save(false)">
+      <p style="font-size:12px;color:#6b7280;margin-bottom:0">El aviso aparece dentro de la app al abrirla. Las notificaciones push no están incluidas.</p></div>
+    <h2 style="margin-top:20px">👫 Modo pareja</h2>${sync}
+    <h2 style="margin-top:20px">📑 Exportar a Excel</h2>
+    <div class="row" style="margin-top:0"><button class="btn g" onclick="exportCSV('mov')">Movimientos</button><button class="btn g" onclick="exportCSV('res')">Resumen del mes</button></div>
     <h2 style="margin-top:20px">Respaldo</h2>
     <div class="row" style="margin-top:0"><button class="btn g" onclick="exportar()">⬇️ Exportar</button><button class="btn g" onclick="$('imp').click()">⬆️ Importar</button></div>
     <input type="file" id="imp" accept=".json" hidden onchange="importar(event)">
-    <p style="font-size:12px;color:#6b7280">Los datos se guardan solo en este celular. Exporta un respaldo de vez en cuando.</p>`;
+    <p style="font-size:12px;color:#6b7280">Sin modo pareja, los datos se guardan solo en este celular. Exporta un respaldo de vez en cuando.</p>`;
 }
 
 // ---------- Diálogos ----------
-const opts=sel=>S.envs.map(e=>`<option value="${e.id}" ${e.id===sel?'selected':''}>${e.icon} ${esc(e.name)}</option>`).join('');
+const opts=(sel,soloNormales)=>S.envs.filter(e=>!soloNormales||!e.goal).map(e=>`<option value="${e.id}" ${e.id===sel?'selected':''}>${e.icon} ${esc(e.name)}${e.goal?' 🎯':''}</option>`).join('');
 function abrir(html){dlg.innerHTML=html;dlg.showModal()}
 const cerrar=()=>dlg.close();
 
 function abrirGasto(sel){
   abrir(`<h3>Registrar gasto</h3>
-    <label>Sobre</label><select id="gEnv" onchange="infoSobre()">${opts(sel||S.envs[0]?.id)}</select>
+    <label>Sobre</label><select id="gEnv" onchange="infoSobre()">${opts(sel||S.envs.find(e=>!e.goal)?.id)}</select>
     <div id="gInfo" style="font-size:12px;color:#6b7280;margin-top:4px"></div>
     <label>Monto (S/)</label><input id="gAmt" type="number" inputmode="decimal" step="0.01" placeholder="0.00">
     <label>Nota (opcional)</label><input id="gNote" placeholder="Ej: Pollo a la brasa">
@@ -199,10 +297,19 @@ function guardarGasto(){
   const av=calc(env).available;
   toast(av<0?`⚠️ ${env.name} quedó en ${money(av)}`:`Te quedan ${money(av)} en ${env.name}`);
 }
-function abrirTransfer(){
+function abrirMeta(id){
+  const e=S.envs.find(x=>x.id===id);
+  abrir(`<h3>${e.icon} ${esc(e.name)}</h3>
+    <p style="font-size:14px">Ahorrado: <b>${money(calc(e).available)}</b> de ${money(e.goal)}</p>
+    <button class="btn" style="width:100%;margin-bottom:8px" onclick="cerrar();abrirTransfer(null,'${id}')">↔️ Aportar desde un sobre</button>
+    <button class="btn" style="width:100%;margin-bottom:8px" onclick="cerrar();abrirIngreso('${id}')">💵 Aportar dinero nuevo</button>
+    <button class="btn g" style="width:100%;margin-bottom:8px" onclick="cerrar();abrirGasto('${id}')">Registrar gasto de esta meta</button>
+    <button class="btn g" style="width:100%" onclick="cerrar();abrirEditar('${id}')">Editar</button>`);
+}
+function abrirTransfer(from,to){
   abrir(`<h3>Transferir entre sobres</h3>
-    <label>Desde</label><select id="tFrom">${opts()}</select>
-    <label>Hacia</label><select id="tTo">${opts(S.envs[1]?.id)}</select>
+    <label>Desde</label><select id="tFrom">${opts(from||S.envs[0]?.id)}</select>
+    <label>Hacia</label><select id="tTo">${opts(to||S.envs[1]?.id)}</select>
     <label>Monto (S/)</label><input id="tAmt" type="number" inputmode="decimal" step="0.01">
     <div class="row"><button class="btn g" onclick="cerrar()">Cancelar</button><button class="btn" onclick="hacerTransfer()">Transferir</button></div>`);
 }
@@ -213,62 +320,166 @@ function hacerTransfer(){
   S.adj.push({id:uid(),env:f,amt:-a,note:'Transferencia a '+nt,date:d},{id:uid(),env:t,amt:a,note:'Transferencia desde '+nf,date:d});
   save();cerrar();render();toast('Transferencia hecha');
 }
-function abrirIngreso(){
+// Ingreso extra repartido entre varios sobres
+function abrirIngreso(sel){
   abrir(`<h3>Ingreso extra</h3>
-    <label>Sobre</label><select id="iEnv">${opts()}</select>
-    <label>Monto (S/)</label><input id="iAmt" type="number" inputmode="decimal" step="0.01">
-    <label>Nota</label><input id="iNote" placeholder="Ej: Bono">
+    <p style="font-size:12px;color:#6b7280;margin:0">Escribe cuánto va a cada sobre o meta. Puedes usar solo uno.</p>
+    <label>Nota</label><input id="iNote" placeholder="Ej: Bono, regalo">
+    ${S.envs.map(e=>`<div class="hr"><span class="l" style="width:130px">${e.icon} ${esc(e.name)}</span>
+      <input class="rep" data-id="${e.id}" type="number" inputmode="decimal" step="0.01" placeholder="0" oninput="sumRep()" style="padding:8px"></div>`).join('')}
+    <div style="font-weight:700;margin-top:8px" id="repTot">Total: S/ 0.00</div>
     <div class="row"><button class="btn g" onclick="cerrar()">Cancelar</button><button class="btn" onclick="hacerIngreso()">Agregar</button></div>`);
+  if(sel){const i=dlg.querySelector(`.rep[data-id="${sel}"]`);if(i)i.focus()}
+}
+function sumRep(){
+  const t=[...dlg.querySelectorAll('.rep')].reduce((a,i)=>a+(parseFloat(i.value)||0),0);
+  $('repTot').textContent='Total: '+money(t);
 }
 function hacerIngreso(){
-  const a=parseFloat($('iAmt').value);if(!(a>0))return toast('Monto inválido');
-  S.adj.push({id:uid(),env:$('iEnv').value,amt:a,note:$('iNote').value.trim()||'Ingreso extra',date:new Date().toISOString()});
-  save();cerrar();render();toast('Ingreso agregado');
+  const note=$('iNote').value.trim()||'Ingreso extra',d=new Date().toISOString();let n=0;
+  dlg.querySelectorAll('.rep').forEach(i=>{const a=parseFloat(i.value);if(a>0){S.adj.push({id:uid(),env:i.dataset.id,amt:a,note,date:d});n++}});
+  if(!n)return toast('Ingresa al menos un monto');
+  save();cerrar();render();toast('Ingreso repartido');
 }
 function abrirEditar(id){
-  const e=S.envs.find(x=>x.id===id)||{name:'',icon:'📦',amount:100,color:PALETA[S.envs.length%PALETA.length]};
-  abrir(`<h3>${id?'Editar':'Nuevo'} sobre</h3>
+  const e=S.envs.find(x=>x.id===id)||{name:'',icon:'📦',amount:100,color:PALETA[S.envs.length%PALETA.length],goal:0};
+  abrir(`<h3>${id?'Editar':'Nuevo'} sobre o meta</h3>
     <label>Nombre</label><input id="eName" value="${esc(e.name)}">
     <label>Ícono (emoji)</label><input id="eIcon" value="${e.icon}">
-    <label>Asignación mensual (S/)</label><input id="eAmt" type="number" inputmode="decimal" value="${e.amount}">
+    <label style="display:flex;align-items:center;font-size:14px;color:#1f2937"><input type="checkbox" id="eIsGoal" ${e.goal?'checked':''} onchange="$('goalBox').style.display=this.checked?'block':'none'"> Es una meta de ahorro</label>
+    <div id="goalBox" style="display:${e.goal?'block':'none'}"><label>Monto objetivo (S/)</label><input id="eGoal" type="number" inputmode="decimal" value="${e.goal||''}"></div>
+    <label>Asignación mensual (S/) — para metas puede ser 0</label><input id="eAmt" type="number" inputmode="decimal" value="${e.amount}">
     <label>Color</label><input id="eCol" type="color" value="${e.color}" style="height:44px;padding:4px">
     <div class="row">${id?`<button class="btn r" onclick="borrarSobre('${id}')">Eliminar</button>`:''}<button class="btn g" onclick="cerrar()">Cancelar</button><button class="btn" onclick="guardarSobre('${id||''}')">Guardar</button></div>
     ${id?'<p style="font-size:11px;color:#6b7280">Si cambias el monto, se aplica a todos los meses (recalcula el saldo).</p>':''}`);
 }
 function guardarSobre(id){
   const name=$('eName').value.trim(),amount=parseFloat($('eAmt').value);
+  const goal=$('eIsGoal').checked?(parseFloat($('eGoal').value)||0):0;
   if(!name||!(amount>=0))return toast('Completa los datos');
-  const data={name,icon:$('eIcon').value||'📦',amount,color:$('eCol').value};
+  if($('eIsGoal').checked&&!(goal>0))return toast('Pon el monto objetivo');
+  const data={name,icon:$('eIcon').value||'📦',amount,color:$('eCol').value,goal,upd:Date.now()};
   if(id)Object.assign(S.envs.find(x=>x.id===id),data);else S.envs.push({id:uid(),...data});
   save();cerrar();render();
 }
 function borrarSobre(id){
-  if(!confirm('¿Eliminar este sobre y sus movimientos?'))return;
+  if(!confirm('¿Eliminar y sus movimientos?'))return;
+  S.del.push(id,...S.exps.filter(x=>x.env===id).map(x=>x.id),...S.adj.filter(x=>x.env===id).map(x=>x.id));
   S.envs=S.envs.filter(e=>e.id!==id);S.exps=S.exps.filter(x=>x.env!==id);S.adj=S.adj.filter(x=>x.env!==id);
   save();cerrar();render();
 }
 function borrar(k,id){
   if(!confirm('¿Eliminar este movimiento?'))return;
+  S.del.push(id);
   if(k==='g')S.exps=S.exps.filter(x=>x.id!==id);else S.adj=S.adj.filter(x=>x.id!==id);
   save();render();
 }
+
+// ---------- Exportar ----------
+async function descargar(nombre,blob){
+  const f=new File([blob],nombre,{type:blob.type});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nombre;a.click();
+}
+function exportCSV(tipo){
+  const cel=c=>typeof c==='number'?c.toFixed(2):'"'+String(c).replace(/"/g,'""')+'"';
+  let rows;
+  if(tipo==='mov'){
+    rows=[['Fecha','Tipo','Sobre','Nota','Monto']];
+    [...S.exps.map(x=>({...x,t:'Gasto',m:-x.amt})),...S.adj.map(x=>({...x,t:x.amt>=0?'Ingreso/Transferencia +':'Transferencia -',m:x.amt}))]
+      .sort((a,b)=>a.date.localeCompare(b.date))
+      .forEach(x=>rows.push([new Date(x.date).toLocaleDateString('es-PE'),x.t,(S.envs.find(e=>e.id===x.env)||{name:'(eliminado)'}).name,x.note||'',x.m]));
+  }else{
+    rows=[['Sobre','Asignación mensual','Arrastre','Gastado este mes','Disponible']];
+    S.envs.forEach(e=>{const c=calc(e);rows.push([e.name,e.amount,c.carry,c.spentMonth,c.available])});
+  }
+  const txt='\ufeffsep=;\n'+rows.map(r=>r.map(cel).join(';')).join('\n');
+  descargar((tipo==='mov'?'movimientos-':'resumen-')+ym(new Date())+'.csv',new Blob([txt],{type:'text/csv'}));
+}
 function exportar(){
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));
-  a.download='sobres-respaldo-'+new Date().toISOString().slice(0,10)+'.json';a.click();
+  const {set,...datos}=S;
+  descargar('sobres-respaldo-'+new Date().toISOString().slice(0,10)+'.json',new Blob([JSON.stringify(datos)],{type:'application/json'}));
 }
 function importar(ev){
   const f=ev.target.files[0];if(!f)return;
   const r=new FileReader();
-  r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.envs)throw 0;S=d;save();render();toast('Respaldo importado')}catch(e){toast('Archivo inválido')}};
+  r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.envs)throw 0;d.set=S.set;S=norm(d);save();render();toast('Respaldo importado')}catch(e){toast('Archivo inválido')}};
   r.readAsText(f);
+}
+
+// ---------- Modo pareja (Firebase) ----------
+let doc=null,unsub=null,pushT=null;
+const shared=()=>({start:S.start,envs:S.envs,exps:S.exps,adj:S.adj,del:S.del});
+function setStatus(t){syncMsg=t;if(tab==='ajustes')render()}
+function loadScript(u){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+function schedulePush(){if(!doc)return;clearTimeout(pushT);pushT=setTimeout(push,600)}
+function push(){if(doc)doc.set({json:JSON.stringify(shared()),t:Date.now()}).catch(()=>setStatus('Error al enviar'))}
+function merge(R){
+  let chL=false,extra=false;
+  const rdel=R.del||[],del=new Set([...S.del,...rdel]);
+  if(del.size!==S.del.length)chL=true;
+  if(del.size!==rdel.length)extra=true;
+  S.del=[...del];
+  for(const k of ['exps','adj']){
+    const l=new Set(S[k].map(x=>x.id)),r=new Set((R[k]||[]).map(x=>x.id));
+    (R[k]||[]).forEach(x=>{if(!l.has(x.id)&&!del.has(x.id)){S[k].push(x);chL=true}});
+    S[k].forEach(x=>{if(!r.has(x.id))extra=true});
+    S[k]=S[k].filter(x=>!del.has(x.id));
+  }
+  const lm=new Map(S.envs.map(e=>[e.id,e])),rm=new Map((R.envs||[]).map(e=>[e.id,e]));
+  rm.forEach((re,id)=>{
+    if(del.has(id))return;
+    const le=lm.get(id);
+    if(!le){S.envs.push(re);chL=true}
+    else if((re.upd||0)>(le.upd||0)){Object.assign(le,re);chL=true}
+    else if((re.upd||0)<(le.upd||0))extra=true;
+  });
+  lm.forEach((le,id)=>{if(!rm.has(id))extra=true});
+  S.envs=S.envs.filter(e=>!del.has(e.id));
+  if(R.start&&R.start<S.start){S.start=R.start;chL=true}
+  norm(S);
+  return {chL,extra};
+}
+async function startSync(){
+  if(!FB.apiKey||!S.set.room||doc)return;
+  try{
+    setStatus('Conectando…');
+    if(!window.firebase){
+      await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
+      await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js');
+    }
+    if(!firebase.apps.length)firebase.initializeApp(FB);
+    doc=firebase.firestore().collection('rooms').doc(S.set.room);
+    unsub=doc.onSnapshot(snap=>{
+      if(!snap.exists){S.set.joined=true;save(false);push();setStatus('✅ Conectado');return}
+      const R=JSON.parse(snap.data().json);
+      if(!S.set.joined){
+        if(S.exps.length+S.adj.length>0&&!confirm('Este celular ya tiene movimientos. Se reemplazarán por los de la sala. ¿Continuar?')){stopSync();return}
+        Object.assign(S,{start:R.start,envs:R.envs,exps:R.exps,adj:R.adj,del:R.del||[]});
+        norm(S);S.set.joined=true;save(false);render();setStatus('✅ Conectado');return;
+      }
+      const r=merge(R);
+      if(r.chL){save(false);render()}
+      if(r.extra)push();
+      setStatus('✅ Sincronizado');
+    },()=>setStatus('⚠️ Sin conexión'));
+  }catch(e){doc=null;setStatus('⚠️ No se pudo conectar (¿sin internet?)')}
+}
+function conectar(){
+  const r=$('room').value.trim().toLowerCase().replace(/[^a-z0-9-_]/g,'');
+  if(r.length<6)return toast('Usa un código de al menos 6 caracteres');
+  S.set.room=r;S.set.joined=false;save(false);render();startSync();
+}
+function stopSync(){
+  if(unsub)unsub();unsub=null;doc=null;S.set.room='';S.set.joined=false;syncMsg='';save(false);render();
 }
 
 // ---------- Eventos ----------
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render();scrollTo(0,0)});
 $('fab').onclick=()=>abrirGasto();
 dlg.addEventListener('click',e=>{if(e.target===dlg)cerrar()});
-render();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dlg.open)render()});
+render();startSync();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
