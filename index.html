@@ -28,7 +28,7 @@ main{padding:14px}
 .bar{height:8px;background:#e5e7eb;border-radius:8px;overflow:hidden;margin:8px 0 4px}
 .bar i{display:block;height:100%;border-radius:8px}
 nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;border-top:1px solid #e5e7eb;padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;border:0;background:none;padding:12px 0;font-size:12px;color:#6b7280}
+nav button{flex:1;border:0;background:none;padding:12px 0;font-size:11px;color:#6b7280}
 nav button.on{color:#4f46e5;font-weight:700}
 nav button span{display:block;font-size:20px}
 .fab{position:fixed;right:16px;bottom:84px;background:#4f46e5;color:#fff;border:0;border-radius:30px;padding:14px 22px;font-size:16px;font-weight:700;box-shadow:0 4px 12px #4f46e566;margin-bottom:env(safe-area-inset-bottom)}
@@ -91,6 +91,7 @@ h2{font-size:16px;margin:6px 0 10px}
   <button data-t="sobres" class="on"><span>✉️</span>Sobres</button>
   <button data-t="hist"><span>🧾</span>Historial</button>
   <button data-t="graf"><span>📊</span>Gráficos</button>
+  <button data-t="tarj"><span>💳</span>Tarjetas</button>
   <button data-t="ajustes"><span>⚙️</span>Ajustes</button>
 </nav>
 <dialog id="dlg"></dialog>
@@ -115,6 +116,8 @@ const PAGOS=[
   ['🏦 Débito',['DEBITO BCP Pam','DEBITO BBVA Pam','DEBITO INTERBANK Pam','DEBITO BCP Fer','DEBITO INTERBANK Fer','DEBITO RIPLEY Fer']],
   ['📱 Billeteras y efectivo',['Efectivo','YAPE Fer','YAPE Pam','PLIN Fer','PLIN Pam']]
 ];
+const CREDITOS=PAGOS[0][1];
+const esCred=p=>CREDITOS.includes(p);
 const payOpts=sel=>'<option value="">Sin indicar</option>'+PAGOS.map(g=>`<optgroup label="${g[0]}">`+g[1].map(p=>`<option value="${esc(p)}" ${p===sel?'selected':''}>${esc(p)}</option>`).join('')+'</optgroup>').join('');
 
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -122,6 +125,7 @@ const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const dayKey=d=>ym(d)+'-'+String(d.getDate()).padStart(2,'0');
 function norm(s){
   s.del=s.del||[];
+  s.pg=s.pg||[];
   s.set=Object.assign({remind:true,time:'20:00',room:'',joined:false,skip:'',lastPay:'',seen:''},s.set||{});
   s.envs.forEach(e=>{e.upd=e.upd||0;e.goal=e.goal||0});
   return s;
@@ -178,8 +182,8 @@ function render(){
   $('subA').textContent='Disponible en sobres';
   $('subG').textContent='Gastado este mes: '+money(gast);
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
-  $('fab').style.display=(tab==='ajustes'||tab==='graf')?'none':'block';
-  if(tab==='sobres')vSobres();else if(tab==='hist')vHist();else if(tab==='graf')vGraf();else vAjustes();
+  $('fab').style.display=(tab==='ajustes'||tab==='graf'||tab==='tarj')?'none':'block';
+  if(tab==='sobres')vSobres();else if(tab==='hist')vHist();else if(tab==='graf')vGraf();else if(tab==='tarj')vTarj();else vAjustes();
 }
 
 // ----- Recordatorio -----
@@ -318,6 +322,54 @@ function abrirResumen(k){
     <div class="row"><button class="btn g" onclick="cerrar();render()">Cerrar</button></div>`);
 }
 
+// ----- Tarjetas y medios de pago -----
+function datosPago(p){
+  const ms=monthStart();
+  const gs=S.exps.filter(x=>x.pay===p),ps=S.pg.filter(x=>x.card===p);
+  const g=gs.reduce((a,x)=>a+x.amt,0),pd=ps.reduce((a,x)=>a+x.amt,0);
+  return {debt:g-pd,mes:gs.filter(x=>x.date>=ms).reduce((a,x)=>a+x.amt,0)};
+}
+function vTarj(){
+  const fila=p=>{const d=datosPago(p),c=esCred(p);
+    return `<div class="item" onclick="abrirMov('${esc(p)}')"><div class="t">${esc(p)}<small>Gastado este mes: ${money(d.mes)}</small></div>${c?`<b class="${d.debt>0.005?'neg':''}">${money(d.debt)}</b>`:''}</div>`};
+  const total=CREDITOS.reduce((a,p)=>a+Math.max(0,datosPago(p).debt),0);
+  $('main').innerHTML=`<div class="box"><div style="font-size:12px;color:#6b7280">Reservado para pagar tarjetas</div>
+    <div style="font-size:26px;font-weight:700;color:${total>0?'#dc2626':'#16a34a'}">${money(total)}</div>
+    <div style="font-size:11px;color:#6b7280">Es dinero que ya gastaste con crédito. Mantenlo apartado en tu cuenta.</div></div>`+
+    PAGOS.map(g=>`<div class="sec">${g[0].toUpperCase()}</div>`+g[1].map(fila).join('')).join('');
+}
+function abrirMov(p){
+  const c=esCred(p),d=datosPago(p);
+  const it=[...S.exps.filter(x=>x.pay===p).map(x=>({...x,k:'g'})),...S.pg.filter(x=>x.card===p).map(x=>({...x,k:'p'}))]
+    .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,60);
+  abrir(`<h3>${esc(p)}</h3>
+    ${c?`<p style="font-size:14px;margin:0 0 10px">Por pagar: <b>${money(d.debt)}</b></p>
+      <button class="btn" style="width:100%" onclick="abrirPagoTarjeta('${esc(p)}')">Registrar pago de tarjeta</button>`
+      :`<p style="font-size:14px;margin:0">Gastado este mes: <b>${money(d.mes)}</b></p>`}
+    <div class="sec">MOVIMIENTOS</div>
+    ${it.length?it.map(x=>{
+      const e=S.envs.find(v=>v.id===x.env)||{name:'(eliminado)'};
+      const f=new Date(x.date).toLocaleDateString('es-PE',{day:'2-digit',month:'short'});
+      return `<div class="item" style="padding:8px 10px"><div class="t">${esc(x.note||(x.k==='g'?'Gasto':'Pago de tarjeta'))}<small>${x.k==='g'?esc(e.name)+' · ':''}${f}</small></div>
+        <b class="${x.k==='g'?'neg':'pos'}">${x.k==='g'?'-':'+'}${money(x.amt)}</b>
+        ${x.k==='p'?`<button onclick="borrar('p','${x.id}');cerrar()">🗑️</button>`:''}</div>`}).join(''):'<div class="empty" style="padding:14px">Sin movimientos</div>'}
+    <div class="row"><button class="btn g" onclick="cerrar()">Cerrar</button></div>`);
+}
+function abrirPagoTarjeta(p){
+  const d=datosPago(p);
+  abrir(`<h3>Pago de ${esc(p)}</h3>
+    <label>Monto pagado (S/)</label><input id="pgAmt" type="number" inputmode="decimal" step="0.01" value="${d.debt>0?d.debt.toFixed(2):''}">
+    <label>Nota (opcional)</label><input id="pgNote" placeholder="Ej: Pago de diciembre">
+    <p style="font-size:11px;color:#6b7280">Esto no cambia tus sobres. Solo baja lo que debes de la tarjeta.</p>
+    <div class="row"><button class="btn g" onclick="cerrar()">Cancelar</button><button class="btn" onclick="guardarPagoTarjeta('${esc(p)}')">Guardar</button></div>`);
+}
+function guardarPagoTarjeta(p){
+  const a=parseFloat($('pgAmt').value);
+  if(!(a>0))return toast('Ingresa un monto válido');
+  S.pg.push({id:uid(),card:p,amt:a,note:$('pgNote').value.trim(),date:new Date().toISOString()});
+  save();cerrar();render();toast('Pago registrado');
+}
+
 // ----- Ajustes -----
 function vAjustes(){
   const sync=!FB.apiKey?'<p style="font-size:13px;color:#b91c1c">Falta pegar los datos de Firebase en el código (constante FB).</p>':
@@ -450,7 +502,7 @@ function borrarSobre(id){
 function borrar(k,id){
   if(!confirm('¿Eliminar este movimiento?'))return;
   S.del.push(id);
-  if(k==='g')S.exps=S.exps.filter(x=>x.id!==id);else S.adj=S.adj.filter(x=>x.id!==id);
+  if(k==='g')S.exps=S.exps.filter(x=>x.id!==id);else if(k==='p')S.pg=S.pg.filter(x=>x.id!==id);else S.adj=S.adj.filter(x=>x.id!==id);
   save();render();
 }
 
@@ -488,7 +540,7 @@ function importar(ev){
 
 // ---------- Modo pareja (Firebase) ----------
 let doc=null,unsub=null,pushT=null;
-const shared=()=>({start:S.start,envs:S.envs,exps:S.exps,adj:S.adj,del:S.del});
+const shared=()=>({start:S.start,envs:S.envs,exps:S.exps,adj:S.adj,pg:S.pg,del:S.del});
 function setStatus(t){syncMsg=t;if(tab==='ajustes')render()}
 function loadScript(u){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 function schedulePush(){if(!doc)return;clearTimeout(pushT);pushT=setTimeout(push,600)}
@@ -499,7 +551,7 @@ function merge(R){
   if(del.size!==S.del.length)chL=true;
   if(del.size!==rdel.length)extra=true;
   S.del=[...del];
-  for(const k of ['exps','adj']){
+  for(const k of ['exps','adj','pg']){
     const l=new Set(S[k].map(x=>x.id)),r=new Set((R[k]||[]).map(x=>x.id));
     (R[k]||[]).forEach(x=>{if(!l.has(x.id)&&!del.has(x.id)){S[k].push(x);chL=true}});
     S[k].forEach(x=>{if(!r.has(x.id))extra=true});
@@ -534,7 +586,7 @@ async function startSync(){
       const R=JSON.parse(snap.data().json);
       if(!S.set.joined){
         if(S.exps.length+S.adj.length>0&&!confirm('Este celular ya tiene movimientos. Se reemplazarán por los de la sala. ¿Continuar?')){stopSync();return}
-        Object.assign(S,{start:R.start,envs:R.envs,exps:R.exps,adj:R.adj,del:R.del||[]});
+        Object.assign(S,{start:R.start,envs:R.envs,exps:R.exps,adj:R.adj,pg:R.pg||[],del:R.del||[]});
         norm(S);S.set.joined=true;save(false);render();setStatus('✅ Conectado');return;
       }
       const r=merge(R);
